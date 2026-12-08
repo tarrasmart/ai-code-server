@@ -1,0 +1,27 @@
+{
+  "name": "tarrasmart-code-api",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "migrate:local": "wrangler d1 migrations apply DB --local",
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --noEmit && python3 ../tools/schema/check.py && vitest run",
+    "schema": "python3 ../tools/schema/check.py"
+  },
+  "dependencies": {
+    "hono": "4.13.19",
+    "jose": "6.2.17"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.8.4",
+    "@cloudflare/workers-types": "5.20261118.1",
+    "typescript": "5.9.3",
+    "vitest": "5.1.1",
+    "wrangler": "4.164.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
