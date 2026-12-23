@@ -1,0 +1,176 @@
+# Tarrasmart AI Code control plane: one Worker with two deployed environments, staging and prod. The top level is
+# local only (`npx wrangler dev --local`, no workers.dev). Deploy with `npx wrangler deploy --env staging|prod`.
+# No account_id and no database_id here: wrangler reads CLOUDFLARE_ACCOUNT_ID (or the `wrangler login` account) at
+# deploy time, and each D1 database is found or created by its database_name in that account.
+# Secrets are never in this file (`wrangler secret put <NAME> --env <env>`; locally `.dev.vars`).
+# To run your own copy, set FIREBASE_APP_ID of each environment to your Firebase Android app's ID and WEB_ORIGIN to
+# your own pages; the Worker and database names are yours to change.
+name = "tarrasmart-code-api-local"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = false
+preview_urls = false
+
+[vars]
+ENVIRONMENT = "dev"
+SERVER_VERSION = "server-v0"
+MIN_APP = "0"
+MAINTENANCE = "0"
+# End of the Founder window, Unix ms: Sun 3 Jan 2027 23:59:59 UTC; never moved later once the window has closed.
+FOUNDER_ENDS_AT = "1799020799000"
+# The public pages' origin: the only origin the web deletion page may call the account routes from.
+WEB_ORIGIN = "https://code.tarrasmart.com"
+# The only Android app whose App Check tokens pass (a public app ID; this placeholder matches no real app).
+FIREBASE_APP_ID = "1:000000000000:android:0000000000000000"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tarrasmart-code-local"
+migrations_dir = "migrations"
+
+# Hourly fixed-window counters. SQLite backend, the only one on the Free plan.
+[[durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimiter"
+
+# Link: signalling rooms, relay sessions and the global relay budget. SQLite backend.
+[[durable_objects.bindings]]
+name = "SIGNAL_ROOM"
+class_name = "SignalRoom"
+
+[[durable_objects.bindings]]
+name = "RELAY_SESSION"
+class_name = "RelaySession"
+
+[[durable_objects.bindings]]
+name = "GLOBAL_BUDGET"
+class_name = "GlobalBudget"
+
+# 120 calls per minute per account. The binding keeps keys in memory only; namespace IDs are unique per Cloudflare
+# account.
+[[ratelimits]]
+name = "ACCOUNT_LIMIT"
+namespace_id = "1000"
+simple = { limit = 120, period = 60 }
+
+# Cron every minute: the hourly jobs in the minute-0 run, purchase re-checks in the others.
+[triggers]
+crons = ["* * * * *"]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RateLimiter"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["SignalRoom", "RelaySession", "GlobalBudget"]
+
+[env.staging]
+name = "tarrasmart-code-api-test"
+main = "src/index.ts"
+workers_dev = true
+preview_urls = false
+
+[env.staging.vars]
+ENVIRONMENT = "staging"
+SERVER_VERSION = "server-v0"
+MIN_APP = "0"
+MAINTENANCE = "0"
+FOUNDER_ENDS_AT = "1799020799000"
+WEB_ORIGIN = "https://code.tarrasmart.com"
+# The test environment's Android app (placeholder: set your own test app's ID).
+FIREBASE_APP_ID = "1:000000000000:android:0000000000000000"
+
+[[env.staging.d1_databases]]
+binding = "DB"
+database_name = "tarrasmart-code-test"
+migrations_dir = "migrations"
+
+[[env.staging.durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimiter"
+
+[[env.staging.durable_objects.bindings]]
+name = "SIGNAL_ROOM"
+class_name = "SignalRoom"
+
+[[env.staging.durable_objects.bindings]]
+name = "RELAY_SESSION"
+class_name = "RelaySession"
+
+[[env.staging.durable_objects.bindings]]
+name = "GLOBAL_BUDGET"
+class_name = "GlobalBudget"
+
+[[env.staging.ratelimits]]
+name = "ACCOUNT_LIMIT"
+namespace_id = "1003"
+simple = { limit = 120, period = 60 }
+
+[env.staging.triggers]
+crons = ["* * * * *"]
+
+[[env.staging.migrations]]
+tag = "v1"
+new_sqlite_classes = ["RateLimiter"]
+
+[[env.staging.migrations]]
+tag = "v2"
+new_sqlite_classes = ["SignalRoom", "RelaySession", "GlobalBudget"]
+
+# prod: answers on tarrasmart-code-api.<account>.workers.dev. Workers logs off.
+[env.prod]
+name = "tarrasmart-code-api"
+main = "src/index.ts"
+workers_dev = true
+preview_urls = false
+
+[env.prod.observability]
+enabled = false
+
+[env.prod.vars]
+ENVIRONMENT = "prod"
+SERVER_VERSION = "server-v0"
+MIN_APP = "0"
+MAINTENANCE = "0"
+FOUNDER_ENDS_AT = "1799020799000"
+WEB_ORIGIN = "https://code.tarrasmart.com"
+# The release app of Tarrasmart AI Code (public app ID, also in the published app).
+FIREBASE_APP_ID = "1:545805716640:android:fb6a8b25c783da32a1cdc5"
+
+[[env.prod.d1_databases]]
+binding = "DB"
+database_name = "tarrasmart-code-prod"
+migrations_dir = "migrations"
+
+[[env.prod.durable_objects.bindings]]
+name = "RATE_LIMITER"
+class_name = "RateLimiter"
+
+[[env.prod.durable_objects.bindings]]
+name = "SIGNAL_ROOM"
+class_name = "SignalRoom"
+
+[[env.prod.durable_objects.bindings]]
+name = "RELAY_SESSION"
+class_name = "RelaySession"
+
+[[env.prod.durable_objects.bindings]]
+name = "GLOBAL_BUDGET"
+class_name = "GlobalBudget"
+
+[[env.prod.ratelimits]]
+name = "ACCOUNT_LIMIT"
+namespace_id = "1001"
+simple = { limit = 120, period = 60 }
+
+[env.prod.triggers]
+crons = ["* * * * *"]
+
+[[env.prod.migrations]]
+tag = "v1"
+new_sqlite_classes = ["RateLimiter"]
+
+[[env.prod.migrations]]
+tag = "v2"
+new_sqlite_classes = ["SignalRoom", "RelaySession", "GlobalBudget"]
